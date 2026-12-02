@@ -159,8 +159,8 @@ AGENTS.md
 dist/
 dist-offline/
 *.tar.gz
-# Frontend themes (built from GitHub during Docker build)
-themes/
+# 2024 主题已改为内置修改版，随仓库提交；2023 主题仍在 Docker 构建时下载
+themes/2023/
 
 # Agent scratch
 .workbuddy/

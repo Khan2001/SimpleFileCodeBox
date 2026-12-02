@@ -27,9 +27,9 @@ htmlcov/
 .DS_Store
 ._*
 
-# Frontend source (will be built from GitHub)
+# Frontend source (2023 theme will be built from GitHub; 2024 theme ships with the repo)
 fcb-fronted/
-themes/
+themes/2023/
 
 # Test files
 test_*.py

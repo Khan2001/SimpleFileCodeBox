@@ -12,13 +12,8 @@ RUN corepack enable && \
 
 WORKDIR /build
 
-# 克隆并构建固定版本的 2024 主题
-RUN git clone --filter=blob:none --no-checkout https://github.com/vastsa/FileCodeBoxFronted.git /build/fronted-2024 && \
-    cd /build/fronted-2024 && \
-    git fetch --depth 1 origin "${FRONTEND_2024_REF}" && \
-    git checkout --detach FETCH_HEAD && \
-    pnpm install --frozen-lockfile --prod=false && \
-    VITE_GIT_COMMIT="$(git rev-parse HEAD)" pnpm run build
+# 2024 主题不再从上游克隆：本仓库 themes/2024 是修改后的构建产物，
+# 由下方 COPY . . 直接带入镜像。
 
 # 克隆并构建固定版本的 2023 主题
 RUN git clone --filter=blob:none --no-checkout https://github.com/vastsa/FileCodeBoxFronted2023.git /build/fronted-2023 && \
@@ -38,7 +33,7 @@ LABEL author="Lan"
 LABEL email="xzu@live.com"
 LABEL org.opencontainers.image.version="${APP_VERSION}"
 LABEL org.opencontainers.image.revision="${VCS_REF}"
-LABEL org.opencontainers.image.filecodebox.frontend-2024-revision="${FRONTEND_2024_REF}"
+LABEL org.opencontainers.image.filecodebox.frontend-2024="bundled in repository"
 LABEL org.opencontainers.image.filecodebox.frontend-2023-revision="${FRONTEND_2023_REF}"
 
 WORKDIR /app
@@ -53,8 +48,7 @@ ENV APP_VERSION="${APP_VERSION}"
 RUN ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
     echo 'Asia/Shanghai' > /etc/timezone
 
-# 从构建阶段复制编译好的前端主题
-COPY --from=frontend-builder /build/FileCodeBox/themes/2024 ./themes/2024
+# 从构建阶段复制编译好的 2023 主题（2024 主题已随仓库内置）
 COPY --from=frontend-builder /build/fronted-2023/dist ./themes/2023
 
 # 安装系统安全更新 + Python 依赖

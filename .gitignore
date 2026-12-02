@@ -157,5 +157,10 @@ docs/.vitepress/cache/
 AGENTS.md
 
 dist/
+dist-offline/
+*.tar.gz
 # Frontend themes (built from GitHub during Docker build)
 themes/
+
+# Agent scratch
+.workbuddy/

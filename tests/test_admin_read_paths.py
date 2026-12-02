@@ -190,60 +190,6 @@ class TestActivities:
 
 
 @pytest.mark.asyncio
-class TestLocalFileEndpoints:
-    async def test_lists_and_delete_roundtrip(self, initialized_client):
-        """data/local 列表与删除（走端点层；存储层语义由 WebDAV 轮覆盖）。"""
-        import shutil
-        from core.settings import data_root
-
-        token = await _login(initialized_client)
-        local_dir = data_root / "local" / "e2e-probe"
-        local_dir.mkdir(parents=True, exist_ok=True)
-        try:
-            (local_dir / "probe.txt").write_bytes(b"local-probe")
-
-            listed = await initialized_client.get(
-                "/admin/local/lists",
-                params={"path": "e2e-probe"},
-                headers={"Authorization": f"Bearer {token}"},
-            )
-            assert listed.status_code == 200, listed.text
-            items = listed.json()["detail"]["items"]
-            assert any(item["name"] == "probe.txt" for item in items)
-
-            deleted = await initialized_client.request(
-                "DELETE",
-                "/admin/local/delete",
-                json={"filename": "e2e-probe/probe.txt"},
-                headers={"Authorization": f"Bearer {token}"},
-            )
-            assert deleted.status_code == 200
-            assert not (local_dir / "probe.txt").exists()
-        finally:
-            shutil.rmtree(data_root / "local" / "e2e-probe", ignore_errors=True)
-
-    async def test_local_delete_traversal_rejected(self, initialized_client):
-        token = await _login(initialized_client)
-        response = await initialized_client.request(
-            "DELETE",
-            "/admin/local/delete",
-            json={"filename": "../../filecodebox.db"},
-            headers={"Authorization": f"Bearer {token}"},
-        )
-        assert response.status_code == 400
-
-    async def test_local_delete_missing_404(self, initialized_client):
-        token = await _login(initialized_client)
-        response = await initialized_client.request(
-            "DELETE",
-            "/admin/local/delete",
-            json={"filename": "ghost.txt"},
-            headers={"Authorization": f"Bearer {token}"},
-        )
-        assert response.status_code == 404
-
-
-@pytest.mark.asyncio
 class TestVerify:
     async def test_valid_token_passes(self, initialized_client):
         token = await _login(initialized_client)

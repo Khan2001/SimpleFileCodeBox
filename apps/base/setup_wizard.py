@@ -259,6 +259,14 @@ def build_setup_page(error: str = "", form: dict | None = None) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>初始化 FileCodeBox</title>
   <style>
+    /* 扁平化：禁用毛玻璃、阴影与过渡，保持界面清爽 */
+    *, *::before, *::after {{
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      box-shadow: none !important;
+      transition: none !important;
+      animation: none !important;
+    }}
     :root {{
       color-scheme: light;
       --bg: #f5f5f7;
@@ -618,6 +626,13 @@ def build_setup_success_page() -> str:
   <meta http-equiv="refresh" content="2;url=/#/admin">
   <title>初始化完成</title>
   <style>
+    *, *::before, *::after {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      box-shadow: none !important;
+      transition: none !important;
+      animation: none !important;
+    }
     body {
       margin: 0;
       min-height: 100vh;

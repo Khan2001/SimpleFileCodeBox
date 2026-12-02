@@ -5,13 +5,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from fastapi import HTTPException
 from starlette.datastructures import UploadFile
 from tortoise import Tortoise
 
 from apps.base import views
 from apps.admin.dependencies import create_token, verify_token
-from apps.admin.services import LocalFileClass
 from apps.base.models import FileCodes, UploadChunk
 from apps.base.schemas import CompleteUploadModel, InitChunkUploadModel
 from apps.base.utils import get_chunk_file_path_name
@@ -30,38 +28,6 @@ class PasswordCompareTests(unittest.TestCase):
     def test_verify_password_supports_legacy_plaintext(self):
         self.assertTrue(verify_password("legacy", "legacy"))
         self.assertFalse(verify_password("legacy", "other"))
-
-
-class LocalFilePathTraversalTests(unittest.TestCase):
-    def setUp(self):
-        self._tmpdir = tempfile.TemporaryDirectory()
-        self.local_root = Path(self._tmpdir.name) / "local"
-        self.local_root.mkdir(parents=True, exist_ok=True)
-        (self.local_root / "safe.txt").write_text("ok", encoding="utf-8")
-        self._data_root_patch = patch(
-            "core.settings.data_root", Path(self._tmpdir.name)
-        )
-        self._data_root_patch.start()
-
-    def tearDown(self):
-        self._data_root_patch.stop()
-        self._tmpdir.cleanup()
-
-    def test_rejects_dotdot_filename(self):
-        with self.assertRaises(HTTPException) as ctx:
-            LocalFileClass("../etc/passwd")
-        self.assertEqual(ctx.exception.status_code, 400)
-
-    def test_rejects_absolute_filename(self):
-        with self.assertRaises(HTTPException) as ctx:
-            LocalFileClass("/etc/passwd")
-        self.assertEqual(ctx.exception.status_code, 400)
-
-    def test_allows_basename_inside_local(self):
-        local_file = LocalFileClass("safe.txt")
-        self.assertTrue(asyncio.run(local_file.exists()))
-        self.assertEqual(local_file.file, "safe.txt")
-        self.assertEqual(local_file.path, (self.local_root / "safe.txt").resolve())
 
 
 class SystemStoragePathTests(unittest.TestCase):

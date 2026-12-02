@@ -6,7 +6,7 @@
 from fastapi import Header
 from fastapi.requests import Request
 
-from apps.admin.services import ConfigService, FileService, LocalFileService
+from apps.admin.services import ConfigService, FileService
 from apps.base.auth import (
     _extract_bearer_token,
     _get_jwt_secret,
@@ -32,7 +32,6 @@ __all__ = [
     "get_admin_session_expire_seconds",
     "get_config_service",
     "get_file_service",
-    "get_local_file_service",
     "share_required_login",
     "verify_token",
 ]
@@ -73,5 +72,3 @@ async def get_config_service():
     return ConfigService()
 
 
-async def get_local_file_service():
-    return LocalFileService()

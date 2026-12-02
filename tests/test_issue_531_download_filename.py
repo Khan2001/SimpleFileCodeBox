@@ -1,11 +1,10 @@
 """Issue #531: keep a legacy filename alongside the RFC 5987 UTF-8 name."""
 import re
-from types import SimpleNamespace
 from urllib.parse import quote, unquote
 
 import pytest
 
-from apps.base import local_share, views
+from apps.base import views
 from apps.base.models import FileCodes
 from core.settings import settings
 from core.storage import build_attachment_headers
@@ -47,19 +46,6 @@ def test_legacy_fallback_cannot_inject_parameters_headers_or_paths():
     assert "\r" not in disposition and "\n" not in disposition and "\x00" not in disposition
     assert len(disposition.split(";")) == 3
     assert unquote(disposition.split("filename*=UTF-8''", 1)[1]) == filename
-
-
-def test_local_reference_download_uses_compatible_headers(tmp_path, monkeypatch):
-    source = tmp_path / "报告.pdf"
-    source.write_bytes(b"pdf contents")
-    monkeypatch.setattr(local_share, "get_local_root", lambda: tmp_path)
-    record = SimpleNamespace(uuid_file_name=source.name, prefix="报告", suffix=".pdf")
-
-    download = local_share.build_local_ref_download(record)
-
-    assert download.path == source
-    assert download.headers == build_attachment_headers("报告.pdf", source.stat().st_size)
-    assert legacy_filename(download.headers["Content-Disposition"]) == "__.pdf"
 
 
 @pytest.mark.asyncio

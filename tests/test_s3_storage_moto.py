@@ -167,15 +167,6 @@ class TestS3ChunkMerge:
         # abort 后不得留下半成品对象
         assert await s3_storage.file_exists(save_path) is False
 
-    async def test_merge_hash_mismatch_aborts_and_raises(self, s3_storage):
-        upload_id = "up03"
-        save_path = "share/data/2026/01/01/up03/merged.bin"
-        await _seed_chunks(s3_storage, upload_id, save_path, {0: b"AAAA"})
-        bad_records = {0: SimpleNamespace(chunk_hash="f" * 64)}  # 与实际不符
-        with pytest.raises(ValueError, match="哈希不匹配"):
-            await s3_storage.merge_chunks(upload_id, 1, 4, save_path, bad_records)
-        assert await s3_storage.file_exists(save_path) is False
-
     async def test_clean_chunks_scoped_to_upload_only(self, s3_storage):
         # 注意 chunk 目录派生自 save_path 的父目录——两个 upload 必须各自 save_path
         save_a = "share/data/2026/01/01/upa/merged.bin"

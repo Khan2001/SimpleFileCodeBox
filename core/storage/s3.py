@@ -238,7 +238,7 @@ class S3FileStorage(FileStorageInterface):
 
                 for i in range(total_chunks):
                     chunk_key = f"{chunk_dir}/{i}.part"
-                    chunk_record = self._get_chunk_record(chunk_records, i)
+                    self._get_chunk_record(chunk_records, i)
 
                     try:
                         response = await s3.get_object(
@@ -249,7 +249,7 @@ class S3FileStorage(FileStorageInterface):
                     except Exception as e:
                         raise ValueError(f"分片{i}文件不存在: {e}")
 
-                    self._verify_and_hash_chunk(i, chunk_record, chunk_data, file_sha256)
+                    self._hash_chunk(chunk_data, file_sha256)
                     part_buffer.extend(chunk_data)
                     if len(part_buffer) >= S3_MIN_MULTIPART_PART_SIZE:
                         await _flush_part()

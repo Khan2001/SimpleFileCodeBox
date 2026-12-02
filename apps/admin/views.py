@@ -8,13 +8,12 @@ from collections import Counter
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from apps.admin.services import FileService, ConfigService, LocalFileService
+from apps.admin.services import FileService, ConfigService
 from apps.admin.dependencies import (
     admin_required,
     get_admin_session,
     get_file_service,
     get_config_service,
-    get_local_file_service,
 )
 from apps.admin.schemas import (
     IDData,
@@ -25,8 +24,6 @@ from apps.admin.schemas import (
     FileMetadataData,
     FileViewPresetData,
     FileViewPresetDeleteData,
-    ShareItem,
-    DeleteItem,
     LoginData,
     UpdateFileData,
 )
@@ -570,52 +567,6 @@ async def file_preview(
 ):
     preview = await file_service.preview_file(id, max_chars)
     return APIResponse(detail=preview)
-
-
-@admin_api.get("/local/lists")
-async def get_local_lists(
-    path: str = "",
-    local_file_service: LocalFileService = Depends(get_local_file_service),
-):
-    files = await local_file_service.list_files(path)
-    return APIResponse(detail=files)
-
-
-@admin_api.delete("/local/delete")
-async def delete_local_file(
-    item: DeleteItem,
-    local_file_service: LocalFileService = Depends(get_local_file_service),
-    file_service: FileService = Depends(get_file_service),
-):
-    result = await local_file_service.delete_file(item.filename)
-    await file_service.record_admin_activity(
-        action="local_file.delete",
-        target_type="local_file",
-        target_name=item.filename,
-        count=1,
-        meta={"success": bool(result)},
-    )
-    return APIResponse(detail=result)
-
-
-@admin_api.post("/local/share")
-async def share_local_file(
-    item: ShareItem,
-    file_service: FileService = Depends(get_file_service),
-):
-    share_info = await file_service.share_local_file(item)
-    await file_service.record_admin_activity(
-        action="local_file.share",
-        target_type="file",
-        target_id=share_info.get("id") if isinstance(share_info, dict) else None,
-        target_name=item.filename,
-        count=1,
-        meta={
-            "expire_value": item.expire_value,
-            "expire_style": item.expire_style,
-        },
-    )
-    return APIResponse(detail=share_info)
 
 
 @admin_api.patch("/file/update")

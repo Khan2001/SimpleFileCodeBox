@@ -1,5 +1,4 @@
 import hashlib
-from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
@@ -10,12 +9,6 @@ from core.settings import (
 )
 from apps.base.services import get_stored_download, response_from_download, stored_file_of
 from apps.base.models import FileCodes, KeyValue
-from apps.base.utils import get_expire_info
-from apps.base.local_share import (
-    LOCAL_REF_MARKER,
-    is_local_ref,
-    should_skip_storage_delete,
-)
 from fastapi import HTTPException
 from core.utils import get_now
 
@@ -88,7 +81,7 @@ class FileService:
         return f"{self.FILE_METADATA_KEY_PREFIX}{file_id}"
 
     async def _delete_file_code(self, file_code: FileCodes):
-        if not should_skip_storage_delete(file_code):
+        if file_code.text is None:
             await self.file_storage.delete_file(stored_file_of(file_code))
         await KeyValue.filter(key=self._file_metadata_key(file_code.id)).delete()
         await file_code.delete()
@@ -488,7 +481,7 @@ class FileService:
             "file_count": 0,
             "chunked_count": 0,
             **self._empty_health_summary(),
-            "storage_used": sum(file_code.size for file_code in all_files if not is_local_ref(file_code)),
+            "storage_used": sum(file_code.size for file_code in all_files),
             "used_count": sum(file_code.used_count for file_code in all_files),
         }
 
@@ -593,7 +586,7 @@ class FileService:
             "file_hash": file_code.file_hash,
             "is_chunked": file_code.is_chunked,
             "upload_id": file_code.upload_id,
-            "is_local_ref": is_local_ref(file_code),
+            "uploader_ip": getattr(file_code, "uploader_ip", None),
         }
         data.update(
             {
@@ -1429,37 +1422,5 @@ class FileService:
             "expired_at": file_code.expired_at,
         }
 
-    async def share_local_file(self, item):
-        local_file = LocalFileClass(item.filename)
-        if not await local_file.exists():
-            raise HTTPException(status_code=404, detail="文件不存在")
-
-        expired_at, expired_count, used_count, code = await get_expire_info(
-            item.expire_value, item.expire_style
-        )
-        name = local_file.name
-        suffix = Path(name).suffix
-        prefix = name[: len(name) - len(suffix)] if suffix else name
-        record = await FileCodes.create(
-            code=code,
-            prefix=prefix,
-            suffix=suffix,
-            uuid_file_name=local_file.file,
-            file_path=LOCAL_REF_MARKER,
-            size=local_file.size or 0,
-            expired_at=expired_at,
-            expired_count=expired_count,
-            used_count=used_count,
-        )
-        return {
-            "code": code,
-            "name": name,
-            "path": local_file.file,
-            "id": record.id,
-        }
-
-
-
 # —— 门面 re-export：既有 import 路径（apps.admin.services.ConfigService 等）保持兼容 ——
 from apps.admin.config_service import ConfigService, keyvalue_write_lock  # noqa: E402,F401
-from apps.admin.local_files import LocalFileClass, LocalFileService  # noqa: E402,F401

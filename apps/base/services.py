@@ -15,8 +15,6 @@ from core.logger import logger
 from core.settings import settings
 from core.storage import FileStorageInterface, StoredDownload, StoredFile, storages
 
-from apps.base.file_validation import validate_upload_file
-from apps.base.local_share import build_local_ref_download, is_local_ref
 from apps.base.models import FileCodes, PresignUploadSession, UploadChunk
 from apps.base.quota import release_storage, reserve_storage
 from apps.base.utils import build_file_path, get_expire_info
@@ -40,8 +38,6 @@ def stored_file_of(code: FileCodes) -> StoredFile:
 
 
 async def get_stored_download(file_code, file_storage: FileStorageInterface | None = None) -> StoredDownload:
-    if is_local_ref(file_code):
-        return build_local_ref_download(file_code)
     storage = file_storage or storages[settings.file_storage]()
     return await storage.get_file_response(stored_file_of(file_code))
 
@@ -141,7 +137,7 @@ class FileUploadService:
 
     @staticmethod
     async def create_text_share(
-        text: str, expire_value: int, expire_style: str
+        text: str, expire_value: int, expire_style: str, uploader_ip: str | None = None
     ) -> str:
         """文本分享：配额预留 → 建分享记录 → 释放配额。"""
         text_size = len(text.encode("utf-8"))
@@ -159,6 +155,7 @@ class FileUploadService:
                 used_count=used_count,
                 size=text_size,
                 prefix="Text",
+                uploader_ip=uploader_ip,
             )
         finally:
             await release_storage(token)
@@ -166,7 +163,12 @@ class FileUploadService:
 
     @staticmethod
     async def create_file_share(
-        file: UploadFile, *, size: int, expire_value: int, expire_style: str
+        file: UploadFile,
+        *,
+        size: int,
+        expire_value: int,
+        expire_style: str,
+        uploader_ip: str | None = None,
     ) -> dict[str, str]:
         """文件分享：路径生成 → 配额预留 → 存储写入 → 建分享记录，失败回滚已存文件。"""
         path, suffix, prefix, uuid_file_name, save_path = (
@@ -190,6 +192,7 @@ class FileUploadService:
                 expired_at=expired_at,
                 expired_count=expired_count,
                 used_count=used_count,
+                uploader_ip=uploader_ip,
             )
         except Exception:
             await rollback_saved_file(
@@ -204,7 +207,11 @@ class FileUploadService:
 
     @staticmethod
     async def complete_chunked_upload(
-        upload_id: str, chunk_info: UploadChunk, expire_value: int, expire_style: str
+        upload_id: str,
+        chunk_info: UploadChunk,
+        expire_value: int,
+        expire_style: str,
+        uploader_ip: str | None = None,
     ) -> dict[str, str]:
         """分片合并：配额 → 完整性/大小校验 → 合并 → 建分享记录 → 清理分片。
 
@@ -279,6 +286,7 @@ class FileUploadService:
                     uuid_file_name=safe_file_name,
                     prefix=prefix,
                     suffix=suffix,
+                    uploader_ip=uploader_ip,
                     using_db=connection,
                 )
                 chunk_info.completed = True
@@ -312,9 +320,9 @@ class FileUploadService:
 
     @staticmethod
     async def commit_proxy_upload(
-        session: PresignUploadSession, file: UploadFile
+        session: PresignUploadSession, file: UploadFile, uploader_ip: str | None = None
     ) -> str:
-        """预签名代理上传：配额 → 大小/类型/一致性校验 → 转存 → 建记录 → 会话清理。
+        """预签名代理上传：配额 → 大小校验 → 转存 → 建记录 → 会话清理。
 
         校验失败不释放预留（与原实现一致，由 TTL 兜底）。
         """
@@ -325,9 +333,6 @@ class FileUploadService:
         )
 
         file_size = await validate_file_size(file, settings.upload_size)
-        await validate_upload_file(file)
-        if abs(file_size - session.file_size) > 1024:
-            raise HTTPException(400, "文件大小与声明不符")
 
         storage = FileUploadService._storage()
         try:
@@ -342,6 +347,7 @@ class FileUploadService:
                 os.path.dirname(session.save_path),
                 session.expire_value,
                 session.expire_style,
+                uploader_ip=uploader_ip,
             )
         except Exception:
             await rollback_saved_file(
@@ -358,7 +364,9 @@ class FileUploadService:
         return code
 
     @staticmethod
-    async def confirm_direct_upload(session: PresignUploadSession) -> str:
+    async def confirm_direct_upload(
+        session: PresignUploadSession, uploader_ip: str | None = None
+    ) -> str:
         """预签名直传确认：配额 → 文件存在性 → 建记录 → 会话清理。
 
         预留失败说明配额已耗尽，此时清理远端临时文件与会话后原样抛出。
@@ -395,6 +403,7 @@ class FileUploadService:
                 os.path.dirname(session.save_path),
                 session.expire_value,
                 session.expire_style,
+                uploader_ip=uploader_ip,
             )
         except Exception:
             await rollback_saved_file(

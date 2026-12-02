@@ -114,14 +114,14 @@ class OpenDALFileStorage(FileStorageInterface):
             async with aiofiles.open(temp_path, 'wb') as out_file:
                 for i in range(total_chunks):
                     chunk_path = f"{chunk_dir}/{i}.part"
-                    chunk_record = self._get_chunk_record(chunk_records, i)
+                    self._get_chunk_record(chunk_records, i)
 
                     try:
                         chunk_data = await self.operator.read(chunk_path)
                     except Exception as e:
                         raise ValueError(f"分片{i}文件不存在: {e}")
 
-                    self._verify_and_hash_chunk(i, chunk_record, chunk_data, file_sha256)
+                    self._hash_chunk(chunk_data, file_sha256)
                     await out_file.write(chunk_data)
                     del chunk_data  # 释放内存
 

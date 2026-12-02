@@ -32,13 +32,11 @@ from apps.base.schemas import (
     CompleteUploadModel,
     PresignUploadInitRequest,
 )
-from apps.base.file_validation import validate_file_type, validate_upload_file, validate_header_bytes
 from apps.base.utils import (
     ip_limit,
     get_chunk_file_path_name,
     validate_expire_style,
 )
-from apps.base.local_share import is_local_ref
 from core.response import APIResponse
 from core.settings import settings
 from core.storage import storages, FileStorageInterface
@@ -72,9 +70,11 @@ async def share_text(
     if text_size > max_txt_size:
         raise HTTPException(status_code=403, detail="内容过多,建议采用文件形式")
 
-    code = await FileUploadService.create_text_share(text, expire_value, expire_style)
+    code = await FileUploadService.create_text_share(
+        text, expire_value, expire_style, uploader_ip=ip
+    )
     ip_limit["upload"].add_ip(ip)
-    return APIResponse(detail={"code": code})
+    return APIResponse(detail={"code": code, "ip": ip})
 
 
 @share_api.post("/file/", dependencies=[Depends(share_required_login)])
@@ -85,12 +85,16 @@ async def share_file(
     ip: str = Depends(ip_limit["upload"]),
 ):
     file_size = await validate_file_size(file, settings.upload_size)
-    await validate_upload_file(file)
     validate_expire_style(expire_style)
     detail = await FileUploadService.create_file_share(
-        file, size=file_size, expire_value=expire_value, expire_style=expire_style
+        file,
+        size=file_size,
+        expire_value=expire_value,
+        expire_style=expire_style,
+        uploader_ip=ip,
     )
     ip_limit["upload"].add_ip(ip)
+    detail["ip"] = ip
     return APIResponse(detail=detail)
 
 
@@ -154,8 +158,8 @@ async def build_select_detail(
     metadata = build_file_metadata(file_code)
     if file_code.text is not None:
         download_url = None
-    elif file_code.expired_count >= 0 or is_local_ref(file_code):
-        # 次数限制与 NAS 引用都必须走下载接口，避免直链绕过次数或打到错误存储。
+    elif file_code.expired_count >= 0:
+        # 次数限制必须走下载接口，避免直链绕过次数。
         download_url = await get_proxy_file_url(file_code.code)
     else:
         download_url = await file_storage.get_file_url(stored_file_of(file_code))
@@ -295,7 +299,6 @@ async def parse_complete_upload(request: Request) -> CompleteUploadModel:
 @chunk_api.post("/upload/init/", dependencies=[Depends(share_required_login)])
 async def init_chunk_upload(data: InitChunkUploadModel = Depends(parse_init_chunk_upload)):
     safe_file_name = await sanitize_filename(unquote(data.file_name or ""))
-    validate_file_type(safe_file_name)
     # 服务端校验：根据 total_chunks * chunk_size 计算理论最大上传量
     total_chunks = (data.file_size + data.chunk_size - 1) // data.chunk_size
     max_possible_size = total_chunks * data.chunk_size
@@ -411,8 +414,6 @@ async def upload_chunk(
 
     # 读取分片数据并计算哈希
     chunk_data = await chunk.read()
-    if chunk_index == 0:
-        validate_header_bytes(chunk_info.file_name, None, chunk_data[:64])
     chunk_size = len(chunk_data)
 
     # 校验分片大小不超过声明的 chunk_size
@@ -534,9 +535,10 @@ async def complete_upload(
         raise HTTPException(409, "上传会话已完成，仅待清理")
     validate_expire_style(data.expire_style)
     detail = await FileUploadService.complete_chunked_upload(
-        upload_id, chunk_info, data.expire_value, data.expire_style
+        upload_id, chunk_info, data.expire_value, data.expire_style, uploader_ip=ip
     )
     ip_limit["upload"].add_ip(ip)
+    detail["ip"] = ip
     return APIResponse(detail=detail)
 
 
@@ -573,7 +575,6 @@ async def presign_upload_init(
     data: PresignUploadInitRequest, ip: str = Depends(ip_limit["upload"])
 ):
     """初始化预签名上传，S3返回直传URL，其他存储返回代理URL"""
-    validate_file_type(data.file_name)
     if data.file_size > settings.upload_size:
         raise HTTPException(
             403,
@@ -634,9 +635,9 @@ async def presign_upload_proxy(
 ):
     """代理模式上传，服务器转存到存储后端"""
     session = await _get_valid_session(upload_id, expected_mode="proxy")
-    code = await FileUploadService.commit_proxy_upload(session, file)
+    code = await FileUploadService.commit_proxy_upload(session, file, uploader_ip=ip)
     ip_limit["upload"].add_ip(ip)
-    return APIResponse(detail={"code": code, "name": session.file_name})
+    return APIResponse(detail={"code": code, "name": session.file_name, "ip": ip})
 
 
 @presign_api.post(
@@ -645,9 +646,9 @@ async def presign_upload_proxy(
 async def presign_upload_confirm(upload_id: str, ip: str = Depends(ip_limit["upload"])):
     """直传确认，客户端完成S3直传后调用获取分享码"""
     session = await _get_valid_session(upload_id, expected_mode="direct")
-    code = await FileUploadService.confirm_direct_upload(session)
+    code = await FileUploadService.confirm_direct_upload(session, uploader_ip=ip)
     ip_limit["upload"].add_ip(ip)
-    return APIResponse(detail={"code": code, "name": session.file_name})
+    return APIResponse(detail={"code": code, "name": session.file_name, "ip": ip})
 
 
 @presign_api.get(

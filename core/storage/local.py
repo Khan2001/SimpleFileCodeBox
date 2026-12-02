@@ -131,13 +131,13 @@ class SystemFileStorage(FileStorageInterface):
             async with aiofiles.open(temp_output, "wb") as out_file:
                 for i in range(total_chunks):
                     # 获取分片记录
-                    chunk_record = self._get_chunk_record(chunk_records, i)
+                    self._get_chunk_record(chunk_records, i)
                     chunk_path = chunk_base_dir / f"{i}.part"
                     if not chunk_path.exists():
                         raise ValueError(f"分片{i}文件不存在")
                     async with aiofiles.open(chunk_path, "rb") as in_file:
                         chunk_data = await in_file.read()
-                        self._verify_and_hash_chunk(i, chunk_record, chunk_data, file_sha256)
+                        self._hash_chunk(chunk_data, file_sha256)
                         await out_file.write(chunk_data)
             # 原子重命名
             temp_output.rename(output_path)

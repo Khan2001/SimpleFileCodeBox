@@ -224,11 +224,3 @@ class TestWebDAVChunkMerge:
             )
         assert await storage.file_exists(save_path) is False
 
-    async def test_merge_hash_mismatch_raises(self, dav_storage):
-        storage, _ = dav_storage
-        save_path = "share/data/2026/01/01/up03/merged.bin"
-        await storage.save_chunk("up03", 0, b"AAAA", "ignored", save_path)
-        bad = {0: SimpleNamespace(chunk_hash="f" * 64)}
-        with pytest.raises(ValueError, match="哈希不匹配"):
-            await storage.merge_chunks("up03", 1, 4, save_path, bad)
-        assert await storage.file_exists(save_path) is False

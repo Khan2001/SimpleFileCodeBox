@@ -264,7 +264,7 @@ class WebDAVFileStorage(FileStorageInterface):
                         chunk_url = self._build_url(chunk_path)
 
                         # 获取分片记录
-                        chunk_record = self._get_chunk_record(chunk_records, i)
+                        self._get_chunk_record(chunk_records, i)
 
                         # 下载分片数据
                         async with session.get(chunk_url) as resp:
@@ -272,8 +272,7 @@ class WebDAVFileStorage(FileStorageInterface):
                                 raise ValueError(f"分片{i}文件不存在或无法访问")
                             chunk_data = await resp.read()
 
-                        # 验证哈希
-                        self._verify_and_hash_chunk(i, chunk_record, chunk_data, file_sha256)
+                        self._hash_chunk(chunk_data, file_sha256)
                         await out_file.write(chunk_data)
                         del chunk_data  # 释放内存
 

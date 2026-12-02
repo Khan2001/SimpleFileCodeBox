@@ -2,7 +2,6 @@
 # @Author  : Lan
 # @File    : storage.py
 # @Software: PyCharm
-import hashlib
 import re
 from typing import BinaryIO, Optional
 from urllib.parse import quote
@@ -94,20 +93,16 @@ class FileStorageInterface:
             raise ValueError(f"分片{index}记录不存在")
         return chunk_record
 
-    def _verify_and_hash_chunk(
+    def _hash_chunk(
         self,
-        index: int,
-        chunk_record,
         chunk_data: bytes,
         file_sha256,
     ) -> None:
-        """Verify a chunk against its recorded hash, then stripe it into the
-        whole-file digest. Raises the shared ValueError wording on mismatch."""
-        current_hash = hashlib.sha256(chunk_data).hexdigest()
-        if current_hash != chunk_record.chunk_hash:
-            raise ValueError(
-                f"分片{index}哈希不匹配: 期望 {chunk_record.chunk_hash}, 实际 {current_hash}"
-            )
+        """Stripe chunk data into the whole-file digest.
+
+        不再与数据库记录的分片哈希比对：上传内容不做完整性/防篡改校验，
+        整文件摘要仅用于秒传去重与展示。
+        """
         file_sha256.update(chunk_data)
 
     async def save_file(

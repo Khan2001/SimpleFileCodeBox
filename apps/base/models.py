@@ -32,6 +32,8 @@ class FileCodes(models.Model):
     file_hash = fields.CharField(max_length=64, null=True)
     is_chunked = fields.BooleanField(default=False)
     upload_id = fields.CharField(max_length=36, null=True)
+    # 上传者 IP，仅用于后台详情审计；历史记录与内部创建路径为 NULL
+    uploader_ip = fields.CharField(max_length=128, null=True)
 
     async def is_expired(self):
         if self.expired_at is None:

@@ -8,11 +8,10 @@
 
 一个轻量、现代的自托管文件分享工具。无需注册，上传后获得口令，对方输入即可取件。
 
-[在线演示](https://share.lanol.cn)　·　[使用文档](https://fcb-docs.aiuo.net/)　·　[English](./readme_en.md)
+> **本仓库是精简修改版**：基于 [vastsa/FileCodeBox](https://github.com/vastsa/FileCodeBox) `v2.9.0` 修改，移除了 MCP 上传、本地/NAS 引用分享、上传类型与分片哈希校验，并新增上传者 IP 审计。完整差异见 [CHANGES.md](./CHANGES.md)，原项目以 [LGPL-3.0](./LICENSE) 发布，本修改版协议相同。
 
-[![Release](https://img.shields.io/github/v/release/vastsa/FileCodeBox?style=flat-square&color=111111)](https://github.com/vastsa/FileCodeBox/releases/latest)
-[![Docker Pulls](https://img.shields.io/docker/pulls/lanol/filecodebox?style=flat-square&logo=docker&color=111111)](https://hub.docker.com/r/lanol/filecodebox)
-[![Stars](https://img.shields.io/github/stars/vastsa/FileCodeBox?style=flat-square&logo=github&color=111111)](https://github.com/vastsa/FileCodeBox/stargazers)
+[使用文档](https://fcb-docs.aiuo.net/)　·　[English](./readme_en.md)
+
 [![License](https://img.shields.io/github/license/vastsa/FileCodeBox?style=flat-square&color=111111)](./LICENSE)
 
 <br />
@@ -21,9 +20,12 @@
 
 </div>
 
-## 一条命令开始
+## 开始使用
+
+上游镜像 `lanol/filecodebox` **不包含**本仓库的改动，请自行构建：
 
 ```bash
+docker build -t filecodebox-slim:local .
 docker run -d --restart unless-stopped \
   -p 12345:12345 \
   -v ./data:/app/data \
@@ -32,15 +34,10 @@ docker run -d --restart unless-stopped \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
   --name filecodebox \
-  lanol/filecodebox:2.9.0 # x-release-please-version
+  filecodebox-slim:local
 ```
 
-访问 `http://localhost:12345`，完成首次初始化。生产环境建议固定版本号；`latest` 指向最新正式版。
-## AI 客户端与 MCP
-
-FileCodeBox 支持 **MCP Streamable HTTP**，可从兼容的 AI 客户端创建文本和文件分享。服务端点为 `http://<你的服务器地址>:12345/mcp`（本机部署可用 `http://localhost:12345/mcp`），默认无需 Token。工具包括 `share_text` 和 `share_file`。若关闭游客上传或启用 MCP Token 校验，客户端需配置 `Authorization: Bearer <管理员 Token>`。
-
-详见 [MCP 接入指南](https://fcb-docs.aiuo.net/guide/mcp)。
+访问 `http://localhost:12345`，完成首次初始化。
 
 ## 简单，但足够强大
 
@@ -85,7 +82,7 @@ FileCodeBox 支持 **MCP Streamable HTTP**，可从兼容的 AI 客户端创建�
 
 ## 参与项目
 
-欢迎 [提交 Issue](https://github.com/vastsa/FileCodeBox/issues/new/choose) 或 Pull Request。项目基于 [LGPL-3.0](./LICENSE) 发布。
+本修改版的问题请在**当前仓库**提交；上游原版的功能问题请回到 [vastsa/FileCodeBox](https://github.com/vastsa/FileCodeBox/issues) 反馈。项目基于 [LGPL-3.0](./LICENSE) 发布。
 
 ## 免责声明
 
